@@ -32,17 +32,40 @@ class Element {
   isConnected = true;
   listeners = new Map<string, () => void>();
   header: Element | null = null;
+  actions: Element | null = null;
+  title: Element | null = null;
   constructor(public ownerDocument: Doc) {}
-  querySelector(selector: string): Element | null { return selector === ".view-header" ? this.header : null; }
+  querySelector(selector: string): Element | null {
+    if (selector === ".view-header") return this.header;
+    if (selector === ".view-actions") return this.actions;
+    return null;
+  }
   querySelectorAll(): Element[] { return []; }
   closest(): null { return null; }
   getBoundingClientRect(): { left: number; top: number } { return { left: 0, top: 0 }; }
-  createEl(_tag = "", options: { text?: string } = {}): Element {
-    const child = new Element(this.ownerDocument); child.textContent = options.text ?? ""; this.append(child); return child;
+  createEl(_tag = "", options: { text?: string; cls?: string } = {}): Element {
+    const child = new Element(this.ownerDocument);
+    child.textContent = options.text ?? "";
+    if (options.cls) child.classList.add(options.cls);
+    this.append(child);
+    return child;
   }
-  createDiv(): Element { return this.createEl(); }
-  createSpan(): Element { return this.createEl(); }
+  createDiv(options: { text?: string; cls?: string } = {}): Element {
+    const child = new Element(this.ownerDocument);
+    child.textContent = options.text ?? "";
+    if (options.cls) child.classList.add(options.cls);
+    this.append(child);
+    return child;
+  }
+  createSpan(options: { text?: string; cls?: string } = {}): Element {
+    const child = new Element(this.ownerDocument);
+    child.textContent = options.text ?? "";
+    if (options.cls) child.classList.add(options.cls);
+    this.append(child);
+    return child;
+  }
   append(child: Element): void { this.children.push(child); child.parentElement = this; }
+  prepend(child: Element): void { this.children = [child, ...this.children.filter((item) => item !== child)]; child.parentElement = this; }
   remove(): void { if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((child) => child !== this); this.parentElement = null; this.isConnected = false; }
   replaceChildren(): void { this.children = []; }
   addEventListener(name: string, listener: () => void): void { this.listeners.set(name, listener); }
@@ -78,7 +101,17 @@ function setup() {
   vi.stubGlobal("MutationObserver", class { disconnect(): void {} observe(): void {} });
   const doc = new Doc();
   const makeView = (path: string, mode = "preview") => {
-    const container = new Element(doc); container.header = new Element(doc);
+    const container = new Element(doc);
+    const header = new Element(doc);
+    const title = new Element(doc);
+    const actions = new Element(doc);
+    const nativeAction = new Element(doc);
+    container.header = header;
+    header.header = header;
+    header.actions = actions;
+    header.title = title;
+    header.append(title);
+    actions.append(nativeAction);
     const view = Object.assign(new MarkdownView(null as never), { file: { path }, containerEl: container, getMode: () => mode });
     Object.assign(view, { leaf: { view } });
     return view;
@@ -100,8 +133,20 @@ function setup() {
   const plugin = new (KamiReaderCompanion as unknown as new () => KamiReaderCompanion)(); plugin.onload();
   const command = (id: string) => runtime.commands.get(id)!.checkCallback(false);
   const menu = (view = first) => { const menu = new Menu(); runtime.events.get("file-menu")!(menu, view.file, "pane-more-options", view.leaf); return menu; };
-  const buttons = (view = first) => (view.containerEl as unknown as Element).header!.children.flatMap((child) => child.children);
-  return { plugin, first, second, makeView, menu, command, buttons, doc, escape: (foreground = false) => { if (!foreground) return escape?.({ target: doc.body } as unknown as KeyboardEvent); }, activate: (view: unknown) => { active = view; } };
+  const buttons = (view = first) => {
+    const actions = (view.containerEl as unknown as Element).header!.actions!;
+    const controls = actions.children.find((child) => child.classList.contains("kami-mode-controls"));
+    return controls?.children ?? [];
+  };
+  const modeControls = (view = first) =>
+    (view.containerEl as unknown as Element).header!.actions!.children
+      .find((child) => child.classList.contains("kami-mode-controls"));
+  const title = (view = first) => (view.containerEl as unknown as Element).header!.title!;
+  return {
+    plugin, first, second, makeView, menu, command, buttons, modeControls, title, doc,
+    escape: (foreground = false) => { if (!foreground) return escape?.({ target: doc.body } as unknown as KeyboardEvent); },
+    activate: (view: unknown) => { active = view; }
+  };
 }
 
 describe("native mode controls", () => {
@@ -109,6 +154,9 @@ describe("native mode controls", () => {
     const s = setup();
     s.command("toggle-reading-stage"); s.command("toggle-focus-mode"); s.command("toggle-white-page-preview");
     expect(s.menu().entries.map((entry) => entry.checked)).toEqual([true, true, true]);
+    expect(s.modeControls(s.first)).toBeTruthy();
+    expect(s.title(s.first).parentElement).toBe((s.first.containerEl as unknown as Element).header);
+    expect((s.first.containerEl as unknown as Element).header!.children).toContain(s.title(s.first));
     expect(s.buttons().map((button) => button.textContent)).toEqual(["Stage ×", "Focus ×", "Paper ×"]);
     const paperButton = s.buttons().find((button) => button.textContent === "Paper ×")!;
     const controls = paperButton.parentElement!;
@@ -131,7 +179,7 @@ describe("native mode controls", () => {
     s.plugin.onunload();
   });
 
-  it("operates the clicked pane, rejects stale files, and disables Stage in source", () => {
+  it("operates the clicked pane, rejects stale files, and enables Stage in source", () => {
     const s = setup(); s.command("toggle-reading-stage");
     const secondMenu = s.menu(s.second);
     expect(secondMenu.entries[0].checked).toBe(false);
@@ -142,10 +190,10 @@ describe("native mode controls", () => {
     expect(s.menu(s.second).entries[0].checked).toBe(false);
     const source = s.makeView("source.md", "source"); s.activate(source);
     const sourceMenu = s.menu(source);
-    expect(sourceMenu.entries[0].disabled).toBe(true);
-    expect(s.command("toggle-reading-stage")).toBe(false);
+    expect(sourceMenu.entries[0].disabled).toBe(false);
+    expect(s.command("toggle-reading-stage")).toBe(true);
     sourceMenu.entries[1].click();
-    expect(s.buttons(source).map((button) => button.textContent)).toEqual(["Focus ×"]);
+    expect(s.buttons(source).map((button) => button.textContent)).toEqual(["Stage ×", "Focus ×"]);
     const nonMarkdownContainer = new Element(s.doc); nonMarkdownContainer.header = new Element(s.doc);
     const nonMarkdown = Object.assign(new (View as unknown as new () => View)(), { containerEl: nonMarkdownContainer });
     s.activate(nonMarkdown);

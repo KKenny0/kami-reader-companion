@@ -117,7 +117,7 @@ export default class KamiReaderCompanion extends Plugin {
     const eligible = !!filePath && !view.containerEl.ownerDocument.body.classList.contains("is-mobile") &&
       (mode === "preview" || mode === "source");
     const items = [
-      { title: "Reading Stage", checked: this.presence.isStageOpen(view), enabled: eligible && mode === "preview", toggle: () => this.presence.toggleStage() },
+      { title: "Reading Stage", checked: this.presence.isStageOpen(view), enabled: eligible, toggle: () => this.presence.toggleStage() },
       { title: "Focus Mode", checked: this.presence.isFocusOpen(view.containerEl.ownerDocument), enabled: eligible, toggle: () => this.presence.toggleFocus() },
       { title: "White page preview", checked: this.paperPreview.isActive(view), enabled: eligible, toggle: () => this.paperPreview.toggle() }
     ];
@@ -149,9 +149,12 @@ export default class KamiReaderCompanion extends Plugin {
       this.modeControls = null;
       return;
     }
-    if (this.modeControls?.parentElement !== header) {
+    const actions = header.querySelector<HTMLElement>(".view-actions");
+    const mount = actions ?? header;
+    if (this.modeControls?.parentElement !== mount) {
       this.modeControls?.remove();
-      this.modeControls = header.createDiv({ cls: "kami-mode-controls", attr: { role: "group", "aria-label": "Active reading modes" } });
+      this.modeControls = mount.createDiv({ cls: "kami-mode-controls", attr: { role: "group", "aria-label": "Active reading modes" } });
+      if (actions) actions.prepend(this.modeControls);
     }
     const controls = this.modeControls;
     const signature = states.map((state) => state.label).join(",");
@@ -204,13 +207,16 @@ export default class KamiReaderCompanion extends Plugin {
       const activeWindows = new Set([...previews]
         .map((preview) => preview.ownerDocument.defaultView)
         .filter((candidate): candidate is OwnerWindow => candidate !== null));
+      const outlineWindows = new Set(activeWindows);
+      const activeWindow = view?.containerEl.ownerDocument.defaultView;
+      if (activeWindow) outlineWindows.add(activeWindow);
       this.resizeObservers.forEach((observer, observedWindow) => {
         if (activeWindows.has(observedWindow)) return;
         observer.disconnect();
         this.resizeObservers.delete(observedWindow);
       });
       this.outlineFrames.forEach((frame, observedWindow) => {
-        if (activeWindows.has(observedWindow)) return;
+        if (outlineWindows.has(observedWindow)) return;
         observedWindow.cancelAnimationFrame(frame);
         this.outlineFrames.delete(observedWindow);
       });

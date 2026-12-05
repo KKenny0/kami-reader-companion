@@ -2,6 +2,7 @@ import type { App, HeadingCache, MarkdownPostProcessorContext, MarkdownView } fr
 import {
   matchSectionHeadings,
   selectActiveLine,
+  selectEditorActiveLine,
   matchOutlineRows,
   type HeadingRef,
   type PositionedHeading
@@ -10,11 +11,15 @@ import {
 const HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
 const ROW_SELECTOR = ".tree-item-self";
 const OUTLINE_SELECTOR = '.workspace-leaf-content[data-type="outline"] .view-content';
+const PREVIEW_SCROLLER_SELECTOR = ".markdown-preview-view";
+const EDITOR_SCROLLER_SELECTOR = ".markdown-source-view.mod-cm6 .cm-scroller";
 
 export class OutlineSync {
-  private preview: HTMLElement | null = null;
+  private view: MarkdownView | null = null;
+  private scroller: HTMLElement | null = null;
   private outlines: HTMLElement[] = [];
   private observer: MutationObserver | null = null;
+  private mode: "preview" | "source" | null = null;
   private filePath: string | null = null;
   private currentLine?: number;
   private lastScrollTop = 0;
@@ -49,22 +54,29 @@ export class OutlineSync {
   }
 
   configure(view: MarkdownView | null): void {
-    const preview = view?.getMode() === "preview"
-      ? view.containerEl.querySelector<HTMLElement>(".markdown-preview-view")
+    const mode = view?.getMode() === "preview" || view?.getMode() === "source"
+      ? view.getMode()
       : null;
-    const filePath = preview ? view?.file?.path ?? null : null;
-    const identityChanged = preview !== this.preview || filePath !== this.filePath;
+    const filePath = view?.file?.path ?? null;
+    const scroller = view?.containerEl.querySelector<HTMLElement>(
+      mode === "preview" ? PREVIEW_SCROLLER_SELECTOR : EDITOR_SCROLLER_SELECTOR
+    ) ?? null;
+    const identityChanged = view !== this.view || scroller !== this.scroller ||
+      mode !== this.mode || filePath !== this.filePath;
     if (identityChanged) {
-      this.preview?.removeEventListener("scroll", this.onScroll);
+      this.scroller?.removeEventListener("scroll", this.onScroll);
       this.clearOutlines();
-      this.preview = preview;
-      this.filePath = filePath;
+      this.clearMarkedHeadings();
+      this.view = view;
+      this.scroller = scroller;
+      this.mode = mode;
+      this.filePath = scroller ? filePath : null;
       this.currentLine = undefined;
-      this.lastScrollTop = preview?.scrollTop ?? 0;
-      preview?.addEventListener("scroll", this.onScroll, { passive: true });
+      this.lastScrollTop = this.readScrollTop();
+      scroller?.addEventListener("scroll", this.onScroll, { passive: true });
     }
 
-    const ownerDocument = preview?.ownerDocument ?? null;
+    const ownerDocument = scroller?.ownerDocument ?? view?.containerEl.ownerDocument ?? null;
     const outlines = ownerDocument
       ? Array.from(ownerDocument.querySelectorAll<HTMLElement>(OUTLINE_SELECTOR))
       : [];
@@ -82,7 +94,7 @@ export class OutlineSync {
   }
 
   refresh(): void {
-    if (!this.preview || !this.filePath || this.outlines.length === 0) return;
+    if (!this.scroller || !this.filePath || this.outlines.length === 0) return;
     [...this.markedHeadings].filter((heading) => !heading.isConnected)
       .forEach((heading) => this.markedHeadings.delete(heading));
     const cached = this.cachedHeadings(this.filePath);
@@ -103,21 +115,14 @@ export class OutlineSync {
     if (valid.length === 0) return;
     if (valid.length === this.outlines.length) this.warned = false;
 
-    const anchor = this.preview.getBoundingClientRect().top + 96;
-    const positioned = Array.from(this.preview.querySelectorAll<HTMLElement>("[data-kami-heading-line]"))
-      .filter((heading) => heading.isConnected)
-      .map((heading): PositionedHeading => ({
-        line: Number(heading.dataset.kamiHeadingLine),
-        top: heading.getBoundingClientRect().top
-      }))
-      .sort((a, b) => a.line - b.line);
-    const direction = this.preview.scrollTop >= this.lastScrollTop ? "down" : "up";
-    this.lastScrollTop = this.preview.scrollTop;
-    const line = selectActiveLine(positioned, anchor, direction, this.currentLine);
+    const line = this.mode === "source"
+      ? selectEditorActiveLine(cached, Math.floor(this.readScrollTop()) + 2)
+      : this.selectPreviewLine();
     if (line === null) {
       valid.forEach(({ outline }) => this.clearOutline(outline));
       return;
     }
+    const previousLine = this.currentLine;
     this.currentLine = line;
     valid.forEach(({ outline, rows }) => {
       rows.forEach((row) => {
@@ -125,6 +130,7 @@ export class OutlineSync {
         row.classList.toggle("kami-outline-current", current);
         if (current) {
           row.setAttribute("aria-current", "location");
+          if (line !== previousLine && !outline.matches?.(":hover")) this.keepRowVisible(outline, row);
         } else {
           row.removeAttribute("aria-current");
         }
@@ -133,16 +139,49 @@ export class OutlineSync {
   }
 
   destroy(): void {
-    this.preview?.removeEventListener("scroll", this.onScroll);
+    this.scroller?.removeEventListener("scroll", this.onScroll);
     this.observer?.disconnect();
     this.clearOutlines();
-    this.markedHeadings.forEach((heading) => heading.removeAttribute("data-kami-heading-line"));
-    this.markedHeadings.clear();
-    this.preview = null;
+    this.clearMarkedHeadings();
+    this.view = null;
+    this.scroller = null;
+    this.mode = null;
+    this.filePath = null;
   }
 
   private onScroll = (): void =>
-    this.schedule(this.preview?.ownerDocument.defaultView ?? undefined);
+    this.schedule(this.scroller?.ownerDocument.defaultView ?? undefined);
+
+  private readScrollTop(): number {
+    if (this.view && this.mode === "source") {
+      const scroll = this.view.currentMode?.getScroll();
+      if (typeof scroll === "number" && Number.isFinite(scroll)) return scroll;
+    }
+    return this.scroller?.scrollTop ?? 0;
+  }
+
+  private selectPreviewLine(): number | null {
+    if (!this.scroller || this.mode !== "preview") return null;
+    const anchor = this.scroller.getBoundingClientRect().top + 96;
+    const positioned = Array.from(this.scroller.querySelectorAll<HTMLElement>("[data-kami-heading-line]"))
+      .filter((heading) => heading.isConnected)
+      .map((heading): PositionedHeading => ({
+        line: Number(heading.dataset.kamiHeadingLine),
+        top: heading.getBoundingClientRect().top
+      }))
+      .sort((a, b) => a.line - b.line);
+    const direction = this.scroller.scrollTop >= this.lastScrollTop ? "down" : "up";
+    this.lastScrollTop = this.scroller.scrollTop;
+    return selectActiveLine(positioned, anchor, direction, this.currentLine);
+  }
+
+  private keepRowVisible(outline: HTMLElement, row: HTMLElement): void {
+    const outlineRect = outline.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < outlineRect.top || rowRect.bottom > outlineRect.bottom) {
+      row.scrollIntoView?.({ block: "nearest" });
+    }
+  }
 
   private cachedHeadings(path: string): HeadingRef[] {
     const headings: HeadingCache[] = this.app.metadataCache.getCache(path)?.headings ?? [];
@@ -162,7 +201,8 @@ export class OutlineSync {
   }
 
   private sameOutlines(outlines: HTMLElement[]): boolean {
-    return outlines.length === this.outlines.length && outlines.every((outline, index) => outline === this.outlines[index]);
+    return this.outlines.length === outlines.length &&
+      this.outlines.every((outline, index) => outline === outlines[index]);
   }
 
   private clearOutlines(): void {
@@ -176,5 +216,10 @@ export class OutlineSync {
       row.removeAttribute("aria-current");
       row.removeAttribute("data-kami-heading-line");
     });
+  }
+
+  private clearMarkedHeadings(): void {
+    this.markedHeadings.forEach((heading) => heading.removeAttribute("data-kami-heading-line"));
+    this.markedHeadings.clear();
   }
 }

@@ -3,6 +3,12 @@ import { classifyOverflow, computeFrameWidth, isOverflowing, type ContentKind } 
 
 const KNOWN = ".mermaid, table, pre, svg, img, canvas, iframe, .internal-embed";
 
+type PendingFrame = {
+  element: HTMLElement;
+  kind: ContentKind;
+  width: number;
+};
+
 export class AdaptiveContent {
   private destroyed = false;
   private decorated = new Set<HTMLElement>();
@@ -74,6 +80,7 @@ export class AdaptiveContent {
     if (section.matches(`${KNOWN}, .kami-content-frame`)) candidates.add(section);
     section.querySelectorAll<HTMLElement>(".kami-content-frame").forEach((candidate) => candidates.add(candidate));
     section.querySelectorAll<HTMLElement>(KNOWN).forEach((candidate) => {
+      if (candidate.matches(".svg-icon") || candidate.closest("button, .callout-icon, .collapse-indicator, .heading-collapse-indicator, .list-collapse-indicator")) return;
       // Expand top-level blocks only. A nested table/diagram must not turn its
       // entire list or callout into a wide, horizontally scrolling article.
       const nested = candidate.closest("li, .callout-content");
@@ -89,23 +96,32 @@ export class AdaptiveContent {
         !child.matches("ul, ol, .callout") && !child.querySelector("li, .callout-content")) candidates.add(child);
     });
 
+    candidates.forEach((candidate) => this.clear(candidate));
+
+    const pendingFrames: PendingFrame[] = [];
     candidates.forEach((candidate) => {
+      const clientWidth = candidate.clientWidth;
+      if (clientWidth === 0) return;
       const kind = this.kind(candidate);
-      this.clear(candidate);
-      if (candidate.clientWidth === 0) return;
       const article = candidate.parentElement?.clientWidth ?? candidate.clientWidth;
       const preview = candidate.closest<HTMLElement>(".markdown-preview-view");
       const topLevel = candidate.parentElement?.matches(".markdown-preview-sizer, .markdown-preview-section");
       const pane = topLevel ? preview?.clientWidth ?? article : article;
       const natural = kind === "visual" ? this.visualWidth(candidate) : this.contentWidth(candidate);
-      if (!isOverflowing(natural, Math.min(candidate.clientWidth, article))) return;
-      candidate.classList.add("kami-content-frame");
-      this.decorated.add(candidate);
-      candidate.dataset.kamiContentKind = kind;
-      candidate.style.setProperty(
-        "--kami-content-frame-width",
-        `${Math.round(topLevel ? computeFrameWidth(article, pane, natural) : article)}px`
-      );
+      if (isOverflowing(natural, Math.min(clientWidth, article))) {
+        pendingFrames.push({
+          element: candidate,
+          kind,
+          width: Math.round(topLevel ? computeFrameWidth(article, pane, natural) : article)
+        });
+      }
+    });
+
+    pendingFrames.forEach(({ element, kind, width }) => {
+      element.classList.add("kami-content-frame");
+      this.decorated.add(element);
+      element.dataset.kamiContentKind = kind;
+      element.style.setProperty("--kami-content-frame-width", `${width}px`);
     });
   }
 
@@ -115,7 +131,9 @@ export class AdaptiveContent {
   }
 
   private visualWidth(element: HTMLElement): number {
-    const svg = element.matches("svg") ? element as unknown as SVGSVGElement : element.querySelector("svg");
+    const svg = element.matches("svg:not(.svg-icon)")
+      ? element as unknown as SVGSVGElement
+      : element.querySelector<SVGSVGElement>("svg:not(.svg-icon)");
     if (svg?.viewBox.baseVal.width) return svg.viewBox.baseVal.width;
     const image = element.matches("img") ? element : element.querySelector("img");
     if (image && "naturalWidth" in image && typeof image.naturalWidth === "number" && image.naturalWidth) {

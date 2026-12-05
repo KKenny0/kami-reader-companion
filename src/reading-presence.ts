@@ -21,7 +21,6 @@ type ReadingTarget = {
   stage: HTMLElement;
   filePath: string;
   mode: "preview" | "source";
-  modeLabel: HTMLElement | null;
 };
 
 export class ReadingPresence {
@@ -53,12 +52,17 @@ export class ReadingPresence {
           body,
           stage: view.containerEl,
           filePath: view.file.path,
-          mode,
-          modeLabel: null
+          mode
         }
       : null;
     if (next && this.sameTarget(next)) {
-      if (view) this.decorateMode(view, next.mode);
+      if (this.focusOpen) this.syncFocusContext(false);
+      this.alignStage();
+      return;
+    }
+    if (next && this.sameLeaf(next)) {
+      this.target = next;
+      this.clearFocusContext();
       if (this.focusOpen) this.syncFocusContext(false);
       this.alignStage();
       return;
@@ -82,15 +86,14 @@ export class ReadingPresence {
       next.stage.classList.add(FOCUS_ACTIVE_CLASS);
       this.syncFocusContext(false);
     }
-    if (view) this.decorateMode(view, next.mode);
   }
 
   canToggleStage(): boolean {
-    return this.target?.mode === "preview";
+    return this.target !== null;
   }
 
   toggleStage(): boolean {
-    if (!this.target || this.target.mode !== "preview") return false;
+    if (!this.target) return false;
     const opening = !this.target.body.classList.contains(STAGE_OPEN_CLASS);
     this.target.body.classList.toggle(STAGE_OPEN_CLASS, opening);
     this.target.stage.classList.toggle(STAGE_ACTIVE_CLASS, opening);
@@ -122,7 +125,6 @@ export class ReadingPresence {
     this.target.body.classList.add(FOCUS_OPEN_CLASS);
     this.target.stage.classList.add(FOCUS_ACTIVE_CLASS);
     this.syncFocusContext(true);
-    this.updateModeLabel();
     this.onChange();
     return true;
   }
@@ -140,7 +142,6 @@ export class ReadingPresence {
     this.clearFocusContext();
     this.target?.body.classList.remove(FOCUS_OPEN_CLASS);
     this.target?.stage.classList.remove(FOCUS_ACTIVE_CLASS);
-    this.updateModeLabel();
     this.onChange();
   }
 
@@ -161,6 +162,12 @@ export class ReadingPresence {
       this.target.stage === next.stage &&
       this.target.filePath === next.filePath &&
       this.target.mode === next.mode;
+  }
+
+  private sameLeaf(next: ReadingTarget): boolean {
+    return this.target !== null &&
+      this.target.body === next.body &&
+      this.target.stage === next.stage;
   }
 
   handleEscape(event: KeyboardEvent): boolean {
@@ -336,51 +343,12 @@ export class ReadingPresence {
     this.target?.stage.style.removeProperty(STAGE_SHIFT_Y);
   }
 
-  private decorateMode(view: MarkdownView, mode: "preview" | "source"): void {
-    if (!this.target) return;
-    const header = view.containerEl.querySelector<HTMLElement>(".view-header");
-    if (!header) {
-      this.target.modeLabel?.remove();
-      this.target.modeLabel = null;
-      return;
-    }
-    let label = this.target.modeLabel;
-    if (!label?.isConnected) {
-      label?.remove();
-      label = header.createSpan({
-        cls: "kami-folio-mode-label",
-        attr: { "aria-hidden": "true" }
-      });
-      const actions = header.querySelector<HTMLElement>(".view-actions");
-      if (actions) actions.before(label);
-      else header.append(label);
-      this.target.modeLabel = label;
-    }
-    const base = mode === "preview" ? "READING" : "EDITING";
-    const text = this.target.body.classList.contains(FOCUS_OPEN_CLASS) ? `${base} · FOCUS` : base;
-    if (label.textContent !== text) label.textContent = text;
-  }
-
-  private updateModeLabel(): void {
-    if (!this.target?.modeLabel) return;
-    const base = this.target.mode === "preview" ? "READING" : "EDITING";
-    this.target.modeLabel.textContent = this.target.body.classList.contains(FOCUS_OPEN_CLASS)
-      ? `${base} · FOCUS`
-      : base;
-  }
-
-  private clearDecorations(): void {
-    this.target?.modeLabel?.remove();
-    if (this.target) this.target.modeLabel = null;
-  }
-
   private clear(): void {
     this.exitStage();
     this.clearFocusContext();
     this.target?.body.classList.remove(FOCUS_OPEN_CLASS);
     this.target?.stage.classList.remove(FOCUS_ACTIVE_CLASS);
     this.focusOpen = false;
-    this.clearDecorations();
     this.keyDocument?.removeEventListener("keydown", this.onKeyDown);
     this.keyDocument?.removeEventListener("pointerover", this.onReadingFocusContext);
     this.keyDocument?.removeEventListener("pointerout", this.onReadingFocusContext);

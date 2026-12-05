@@ -1,0 +1,20 @@
+{
+  "version": "0.5.0",
+  "date": "2026-12-05",
+  "macos": "maintainer-accepted",
+  "windows": "not-validated",
+  "linux": "not-validated",
+  "exception": "maintainer-approved-macos-only-release",
+  "approval": "Maintainer explicitly accepted macOS and authorized the 0.5.0 release with Windows and Linux not validated on 2026-12-05. Full cross-platform visual acceptance remains open.",
+  "sha256": {
+    "main.js": "275f3343dc73650b7ace08ad0c0176fd17ed5f53dd10f3afc21df5ca8fa0b6d8",
+    "manifest.json": "f08fd923fe2ad739bc21b1bbba6ca59b6189964941c8319a89eb4fea98122d18",
+    "styles.css": "66d4ea60d7808864e18ca3b14c8ef75c4b08a10c9e7e0a3a28671889ec5ad6cd"
+  },
+  "themeDependency": {
+    "repository": "KKenny0/obsidian-kami",
+    "tag": "0.4.0",
+    "asset": "theme.css",
+    "sha256": "2806d562488c7b928b23b76e2c969a5246c8585d1d838dec8dc560f9e429b1a0"
+  }
+}

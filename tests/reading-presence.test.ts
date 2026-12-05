@@ -176,7 +176,50 @@ describe("reading presence", () => {
     expect(current.body.classList.contains("kami-reading-stage-open")).toBe(false);
   });
 
-  it("keeps the mode label reversible and idempotent without decorating note content", () => {
+  it("keeps Stage and Focus through same-leaf file and mode navigation", () => {
+    const presence = new ReadingPresence();
+    const document = new FakeDocument();
+    const current = target("note.md", document, "preview");
+    const previewBlock = new FakeElement(document);
+    const sourceLine = new FakeElement(document);
+    const adjacentLine = new FakeElement(document);
+    current.stage.attach(".markdown-preview-view", new FakeElement(document));
+    current.stage.attachAll(
+      ".markdown-preview-section > div:not(.mod-ui):not(.markdown-preview-pusher)",
+      [previewBlock]
+    );
+
+    presence.configure(current.view);
+    presence.toggleStage();
+    presence.toggleFocus();
+    const sourceView = {
+      containerEl: current.stage,
+      file: { path: "next.md" },
+      getMode: () => "source"
+    } as unknown as MarkdownView;
+    current.stage.attachAll(".markdown-source-view.mod-cm6 .cm-line", [sourceLine, adjacentLine]);
+    presence.configure(sourceView);
+
+    expect(current.body.classList.contains("kami-reading-stage-open")).toBe(true);
+    expect(current.stage.classList.contains("kami-reading-stage-active")).toBe(true);
+    expect(current.body.classList.contains("kami-focus-open")).toBe(true);
+    expect(current.stage.classList.contains("kami-focus-active")).toBe(true);
+    expect(previewBlock.classList.contains("kami-focus-block")).toBe(false);
+    expect(previewBlock.classList.contains("kami-focus-current")).toBe(false);
+    sourceLine.classList.add("cm-activeLine");
+    document.selectionChange();
+    expect(adjacentLine.classList.contains("kami-focus-near")).toBe(true);
+
+    const otherLeaf = target("other.md", document, "preview");
+    presence.configure(otherLeaf.view);
+    expect(current.body.classList.contains("kami-reading-stage-open")).toBe(false);
+    expect(current.stage.classList.contains("kami-reading-stage-active")).toBe(false);
+    presence.configure(null, document as unknown as Document);
+    expect(otherLeaf.body.classList.contains("kami-reading-presence")).toBe(false);
+    expect(otherLeaf.body.classList.contains("kami-reading-stage-open")).toBe(false);
+  });
+
+  it("does not inject a mode label or decorate the header", () => {
     const presence = new ReadingPresence();
     const current = target();
     const header = new FakeElement(current.document);
@@ -184,13 +227,14 @@ describe("reading presence", () => {
     header.attach(".view-actions", actions);
     current.stage.attach(".view-header", header);
     presence.configure(current.view);
-    const label = actions.beforeElements[0];
     presence.configure(current.view);
-    expect(actions.beforeElements).toEqual([label]);
-    expect(label.textContent).toBe("READING");
-    expect(label.getAttribute("aria-hidden")).toBe("true");
+    expect(actions.beforeElements).toEqual([]);
+    expect(actions.appendedElements).toEqual([]);
+    expect(header.appendedElements).toEqual([]);
+    expect(current.stage.querySelectorAll(".kami-folio-mode-label")).toEqual([]);
+    expect(actions.classList.contains("kami-folio-mode-label")).toBe(false);
     presence.destroy();
-    expect(label.removed).toBe(true);
+    expect(header.appendedElements).toEqual([]);
   });
 
   it.each(["with H1", "without H1", "hidden inline title"])("preserves native content relationships: %s", (variant) => {
@@ -226,7 +270,7 @@ describe("reading presence", () => {
     presence.destroy();
   });
 
-  it("keeps the shell in Editing View while exiting the Reading-only stage", () => {
+  it("toggles Stage in Editing View", () => {
     const presence = new ReadingPresence();
     const document = new FakeDocument();
     const reading = target("note.md", document);
@@ -239,18 +283,16 @@ describe("reading presence", () => {
     presence.configure(reading.view);
     presence.toggleStage();
     presence.configure(editing.view);
+    presence.toggleStage();
 
     expect(editing.body.classList.contains("kami-reading-presence")).toBe(true);
-    expect(editing.body.classList.contains("kami-reading-stage-open")).toBe(false);
-    expect(presence.canToggleStage()).toBe(false);
-    expect(presence.toggleStage()).toBe(false);
-    expect(actions.beforeElements[0].textContent).toBe("EDITING");
+    expect(editing.body.classList.contains("kami-reading-stage-open")).toBe(true);
+    expect(editing.stage.classList.contains("kami-reading-stage-active")).toBe(true);
 
     expect(presence.canToggleFocus()).toBe(true);
     expect(presence.toggleFocus()).toBe(true);
     expect(editing.body.classList.contains("kami-focus-open")).toBe(true);
     expect(editing.stage.classList.contains("kami-focus-active")).toBe(true);
-    expect(actions.beforeElements[0].textContent).toBe("EDITING · FOCUS");
 
     const readingAgain = target("note.md", document);
     presence.configure(readingAgain.view);
@@ -524,12 +566,10 @@ describe("reading presence", () => {
     presence.handleEscape({ target: current.body } as unknown as KeyboardEvent);
     expect(current.body.classList.contains("kami-reading-stage-open")).toBe(false);
     expect(current.body.classList.contains("kami-focus-open")).toBe(true);
-    expect(actions.beforeElements[0].textContent).toBe("READING · FOCUS");
 
     presence.handleEscape({ target: current.body } as unknown as KeyboardEvent);
     expect(current.body.classList.contains("kami-focus-open")).toBe(false);
     expect(current.stage.classList.contains("kami-focus-active")).toBe(false);
-    expect(actions.beforeElements[0].textContent).toBe("READING");
   });
 
   it("offsets a split-pane stage and clears the inline geometry on exit", () => {

@@ -1,9 +1,9 @@
 {
   "id": "kami-reader-companion",
   "name": "Kami Reader Companion",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "minAppVersion": "1.13.0",
-  "description": "A continuous Kami-inspired workspace shell with Reading Stage, Focus Mode, white-page preview, precise Outline sync, and adaptive wide content.",
+  "description": "Desktop behavioral companion for Kami Reader and Obsidian Default: Reading & Live Preview Stage, Focus Mode, white-page preview, accurate Outline sync, and adaptive wide content.",
   "author": "Kenny Wu",
   "authorUrl": "https://github.com/KKenny0",
   "isDesktopOnly": true

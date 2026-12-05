@@ -2,81 +2,39 @@
 
 [English](./README.md) | 简体中文
 
-一个桌面优先、面向 Obsidian 1.13+ 的插件。它让 New Tab、Reading、Editing、
-Graph、Canvas 以及其他根视图共享同一套受 Kami 启发的连续 Folio Shell。
-所有 Markdown pane 保持稳定排版；当前文档还会获得：
+一个桌面优先、面向 Obsidian 1.13+ 的纯净行为伴侣插件，可搭配 [Kami Reader](https://github.com/KKenny0/obsidian-kami) 或 Obsidian Default 默认主题使用。`0.5.0` 将自身样式收口为轻量的行为控制层，不再覆写主题色彩平面、字体契约或 Vault 侧栏外观，仅保留当前工作区所需的核心交互与布局能力：
 
-- 连贯一致的 Reading 与 Editing 呈现；
-- 当 Outline 可唯一映射到笔记标题时精确高亮当前标题；无法可靠映射时安全退回
-  原生高亮；
-- 自适应利用 pane 的剩余宽度，容纳宽图、表格、代码和嵌入内容；
-- 显式的 **Toggle reading stage** 命令，用于进入深度 Reading View；
-- 可选的 **Toggle focus mode** 命令，在 Editing View 跟随当前编辑行，
-  在 Reading View 通过指针或键盘焦点突出当前内容块；
-- 瞬时的 **切换白纸预览（Toggle white page preview）** 命令，只把当前 Markdown
-  文档切到适合打印检查的白纸，不改变周围 Workspace 外壳。
+- **减法后的纯行为样式**：`styles.css` 精简至仅作用域覆盖 Focus Mode、Reading Stage、AdaptiveContent、Outline 同步指示、白纸预览与 PDF 打印保护，与主题本体完全解耦。
+- **精确的大纲同步**：同时支持 Reading View 与 Live Preview（基于 CodeMirror 6 当前视口行与去格式化标题文本精确匹配核心 Outline 条目），无法唯一映射时安全退回原生高亮。
+- **自适应宽内容框架**：为顶层宽图表、表格、代码块与嵌入块合理利用窗格剩余宽度，同时过滤 Lucide UI `.svg-icon` 并锁定嵌套列表/Callout 内部滚动边界。
+- **读写一体 Reading Stage**：通过 **Toggle reading stage** 命令同时支持阅读视图与实时预览，保持同窗格双链跳转不断开、全视口无残边覆盖，并在光标悬停屏幕左右边缘时顺滑唤出侧栏。
+- **当前窗格 Focus Mode**：通过 **Toggle focus mode** 在活动 Markdown 窗格对非焦点段落施以真实渐变聚焦（`0.44` / `0.72` / `1.0`），分栏对比参考窗格始终保持 100% 完整可读性。
+- **瞬时白纸预览（White Page Preview）**：只把当前活动 Markdown 文档切换为 `#ffffff` 白纸、深墨字、浅蓝标签与暖米纸文档块，保留暗色工作区外壳，不修改文档内容或持久状态。
 
-本插件仅支持桌面端，适用于 Obsidian 1.13+，并兼容 Obsidian Default Theme。
-它不依赖 [Kami Reader](https://github.com/KKenny0/obsidian-kami)。Kami Reader
-是可选搭配，可进一步统一 callout、表格、代码、编辑器语法、菜单、设置面板，
-以及 Companion 文档处理范围之外的其他组件。无需主题检测或额外的集成设置。
+本插件仅支持桌面端（Obsidian 1.13+），不会写入笔记或存储工作区持久化状态；禁用或卸载后会完整清理附加类并恢复当前主题。
 
-Companion 不会写入笔记内容，也不会保存工作区状态；禁用后会恢复当前主题。
-
-0.4.1 已获维护者 macOS 实机验收，并经明确授权按单平台验收例外发布。
-**Windows 和 Linux 尚未完成当前版本实机验收。** 07 仍保持未完成。见 [发布说明](./docs/releases/0.4.1.md)和[验收记录](./docs/workspace-phase2-review.md)。
-
-正文排版不随活动焦点改变，不自动添加导语或阅读日期。Companion 与 Reading Stage
-继承用户的字体、宽度上限、背景和强调色；白纸预览仅临时覆盖当前文档配色。
+`0.5.0` 已获维护者 macOS 实机验收，并经明确授权按单平台验收例外发布（见 `visual-evidence/release-0.5.0.json`）。**Windows 和 Linux 尚未完成当前版本实机验收。**
+详见[发布说明](./docs/releases/0.5.0.md)，可选配套主题为 [Kami Reader 0.4.0](https://github.com/KKenny0/obsidian-kami/releases/tag/0.4.0)。
 
 ## Reading Stage、Focus Mode 与白纸预览
 
-打开文档右上角的 **更多选项（⋯）**，可切换 Reading Stage、Focus Mode 和
-White page preview；勾选表示实际状态，原有命令仍可使用。开启后，页头提供
-各模式的独立退出按钮。窄 pane 中可用 Tab 切换按钮，按 Enter 或 Space 退出。
-菜单或弹窗优先处理 Escape，关闭后再按 Escape 才退出 Stage、Focus。
+点击文档右上角的 **更多选项（⋯）** 即可切换 Reading Stage、Focus Mode 与 White page preview，勾选反映实时状态，所有操作也可从 Command Palette 触发；激活后页头提供独立退出按钮（`Stage ×`、`Focus ×`、`Paper ×`），支持键盘聚焦触发。按下 `Escape` 会先关闭前台菜单与弹窗，再依次退出 Reading Stage 与 Focus Mode。
 
-正文留白与标题尺度随 pane 宽度调整，正文字号保持用户设置。宽内容使用 pane
-的剩余空间，嵌套列表和 callout 内的内容保持局部边界。
-
-打开 Command Palette，执行 **Kami Reader Companion: Toggle focus mode**，
-即可在 Editing 或 Reading View 进入可选的专注模式。Editing View 会跟随
-CodeMirror 当前编辑行；Reading View 会突出指针或键盘焦点所在的内容块及其
-相邻内容，并可通过 `Arrow Up`、`Arrow Down` 在内容块之间移动。侧栏、Ribbon、
-标签栏和状态栏始终保持安全对比度；hover、激活或键盘聚焦的控件会成为组内最强层级。
-参考 pane 与周边正文保持完整可读性，当前内容通过标记强调。
-
-Focus 是窗口内的临时工作状态：切换 Markdown 文件、pane 或阅读／编辑时继续
-生效；进入 Graph、Canvas 或 New Tab 时暂停强调，返回后恢复。各窗口独立；
-关闭 Focus、按 Escape、关闭窗口或卸载插件时清理，重启后不恢复。
-
-**Toggle reading stage** 仍然只作用于 Reading View，负责改变工作区的空间呈现。
-两种模式可以组合：Reading Stage 管理空间，Focus Mode 管理注意力。按下
-`Escape` 会先退出 Reading Stage，再退出 Focus Mode。两种模式均不会持久化。
-
-在 Reading 或 Editing View 执行 **Kami Reader Companion: Toggle white page
-preview（切换白纸预览）**，只有当前 Markdown leaf 会切到白纸、深色墨迹、油墨蓝
-强调色，以及保留暖米纸的卡片/代码等文档表面。它可与 Stage、Focus 叠加，没有
-默认快捷键或 Ribbon 按钮；切换文件、leaf、模式、owner window 或卸载插件时会
-自动清除。它不会写 frontmatter，也不会保存插件数据。相同的亮色 reset 也会在
-Obsidian 处于深色模式时保护 PDF 导出。
-
-历史截图和指纹保持原样。0.4.1 的发布校验绑定当前插件资产、已复审实现和
-配套 Kami Reader 0.3.1 的主题文件，不将旧截图计入新验收。
-`npm run check:release` 校验本次经授权的例外；`npm run check:visual` 仍保留完整
-视觉矩阵门禁。本次例外不会自动延续到后续版本。
+- **Focus Mode**：编辑态跟随 CodeMirror 当前行，阅读态随鼠标悬停或键盘 `Arrow Up` / `Arrow Down` 切换当前块；切换同一窗口内的 Markdown 文件或阅读/编辑模式时保持状态，进入 Graph/Canvas/New Tab 时暂停、返回后恢复。
+- **Reading Stage**：打通阅读态与实时预览态，以完整视口承接当前活动 leaf 消除边缘残边，在同窗格跳转内链时不意外退出 Stage。
+- **白纸预览**：在深色工作区下同步锁定当前文档的亮色标签、Callout 正常混合模式（`--callout-blend-mode: normal`）与暖米纸代码块表面，支持与 Stage/Focus 叠加使用，切换文件、leaf、模式或卸载插件时自动复位。
 
 ## 效果展示
 
-以下为当前版本的 macOS 实机截图，使用合成示例笔记。Obsidian 1.13.7，Kami Reader 0.3.1，Companion 0.4.1；最后一张使用 Default 主题。
+以下为当前版本的 macOS 桌面端实机截图（使用合成示例库 `visual-vault`，搭配 Kami Reader `0.4.0` 与 Companion `0.5.0`；最后一张使用 Obsidian Default 默认主题）。
 
 | 阅读与布局 | 交互与细节 |
 |---|---|
-| **浅色双窗格**<br>![浅色双窗格](./output/playwright/showcase-0.4.1/light-split.png) | **深色双窗格**<br>![深色双窗格](./output/playwright/showcase-0.4.1/dark-split.png) |
-| **模式菜单与退出按钮**<br>![模式菜单与退出按钮](./output/playwright/showcase-0.4.1/mode-menu.png) | **Reading Stage**<br>![Reading Stage](./output/playwright/showcase-0.4.1/reading-stage.png) |
-| **深色环境中的白纸预览**<br>![深色环境中的白纸预览](./output/playwright/showcase-0.4.1/white-preview.png) | **Default 主题兼容**<br>![Default 主题兼容](./output/playwright/showcase-0.4.1/default-split.png) |
+| **浅色双窗格**<br>![浅色双窗格](./output/playwright/showcase-0.5.0/light-split.png) | **深色双窗格**<br>![深色双窗格](./output/playwright/showcase-0.5.0/dark-split.png) |
+| **模式菜单与退出按钮**<br>![模式菜单与退出按钮](./output/playwright/showcase-0.5.0/mode-menu.png) | **Reading Stage**<br>![Reading Stage](./output/playwright/showcase-0.5.0/reading-stage.png) |
+| **深色环境中的白纸预览**<br>![深色环境中的白纸预览](./output/playwright/showcase-0.5.0/white-preview.png) | **Default 主题兼容**<br>![Default 主题兼容](./output/playwright/showcase-0.5.0/default-split.png) |
 
-[截图记录](./output/playwright/showcase-0.4.1/README.md)。这些展示图不替代 Windows 验收。
+[截图哈希与记录](./output/playwright/showcase-0.5.0/README.md)。这些展示图不替代 Windows 验收。
 
 ## 本地开发
 
@@ -86,25 +44,13 @@ npm run check
 npm run dev:injector
 ```
 
-`check:visual` 还需要指定完全一致的配套主题资产：
+使用配套的 Kami Reader `0.4.0` 主题资产运行发布门禁检查：
 
 ```sh
-KAMI_VISUAL_THEME_CSS=/path/to/obsidian-kami-0.3.1/theme.css \
+KAMI_VISUAL_THEME_CSS=/path/to/obsidian-kami-0.4.0/theme.css \
 npm run check:release
 ```
 
-在 PowerShell 中，请先把 `$env:KAMI_VISUAL_THEME_CSS` 设为同一份 `theme.css`
-路径，再运行 `npm run check:release`。
+在 PowerShell 中，请先把 `$env:KAMI_VISUAL_THEME_CSS` 设为同一份 `theme.css` 路径，再运行 `npm run check:release` 或 `npm run check:visual`。
 
-发布截图只能展示 `tests/fixtures/visual-vault` 中的文件与文字；严禁捕获个人或
-生产知识库。
-
-Companion 的正文继承原生 `--font-text`（回退到 `--font-text-theme`），标题优先继承可选的
-`--font-heading-theme`；Obsidian Default 等未提供标题 token 的主题会安全回退到
-正文字体。
-
-将 `.dev/inject-kami-reader-companion.js` 粘贴到 Obsidian DevTools，然后在
-Settings → Community plugins 中启用 **Kami Reader Companion**。
-
-注入脚本会有意拒绝更新已经存在的插件目录。注入新构建前，请先删除之前的
-本地安装。
+发布截图仅允许使用 `tests/fixtures/visual-vault` 中的合成示例笔记；切勿抓取个人或生产知识库。

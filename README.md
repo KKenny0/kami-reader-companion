@@ -2,95 +2,39 @@
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
 
-A desktop-first Obsidian 1.13+ plugin that keeps the workspace on one continuous
-Kami-inspired Folio Shell across New Tab, Reading, Editing, Graph, Canvas, and
-other root views. Markdown pane typography stays stable across focus changes;
-the current document additionally receives:
+A desktop-first Obsidian 1.13+ behavioral workspace companion designed to work cleanly alongside [Kami Reader](https://github.com/KKenny0/obsidian-kami) or Obsidian’s Default Theme. Companion leaves surface colors, typography tokens, and Vault chrome to the active theme, while adding focused reading and navigation behaviors for the active Markdown workspace:
 
-- continuous Reading and Editing presentation;
-- exact current-heading highlighting in the core Outline when its rendered rows
-  map uniquely to note headings, with native highlighting as the safe fallback;
-- adaptive use of spare pane width for wide diagrams, tables, code and embeds;
-- an explicit **Toggle reading stage** command for deep Reading View;
-- an optional **Toggle focus mode** command that follows the active editor line
-  and reveals Reading blocks through pointer or keyboard focus;
-- a transient **Toggle white page preview** command for printing-minded review
-  of one active Markdown document without changing the surrounding shell.
+- **Unified behavioral stylesheet**: `styles.css` strictly scopes Focus Mode, Reading Stage, AdaptiveContent, Outline highlight cues, White Page Preview, and print protection without overriding theme surface planes or sidebar styling.
+- **Exact Outline sync**: Highlights the current heading in the core Outline view across both Reading View and Live Preview (matching CodeMirror 6 lines and Markdown-normalized headings), safely falling back when rows do not uniquely map.
+- **Adaptive wide content**: Expands spare pane width for top-level wide diagrams, tables, code blocks, and embeds while ignoring small Lucide UI `.svg-icon` elements and keeping nested list/callout content contained.
+- **Reading & Live Preview Stage**: Explicit **Toggle reading stage** command for full-viewport focus in either Reading View or Live Preview, preserving Stage across same-pane link navigation and revealing sidebars smoothly on edge hover.
+- **Active-pane Focus Mode**: Optional **Toggle focus mode** command that softly dims non-active blocks in the active Markdown pane (`0.44` dimmed, `0.72` adjacent, `1.0` active) while leaving split reference panes 100% readable.
+- **Transient White Page Preview**: **Toggle white page preview** turns only the active Markdown document into white `#ffffff` paper with dark ink, Ink Blue accents, light tag pills, and warm cream document surfaces without changing the surrounding shell.
 
-The plugin is desktop-only, targets Obsidian 1.13+, and works with Obsidian's
-Default Theme. It does not require
-[Kami Reader](https://github.com/KKenny0/obsidian-kami). Kami Reader remains an
-optional companion for fuller styling of callouts, tables, code, editor syntax,
-menus, settings, and other components outside Companion's document treatment.
-No theme detection or integration setting is required.
+Companion is desktop-only, targets Obsidian 1.13+, writes no note content, persists no workspace or mode state, and restores the active theme cleanly when unloaded.
 
-Companion writes no note content, stores no workspace state, and restores the
-active theme when disabled.
-
-Version 0.4.1 has maintainer acceptance on macOS and an explicitly approved
-single-platform release exception. **Windows and Linux are not validated for this
-version.** Ticket 07 remains open.
-See the [release notes](./docs/releases/0.4.1.md) and [acceptance record](./docs/workspace-phase2-review.md).
-
-Pane focus does not change document typography or add an automatic deck or date.
-Companion and Reading Stage respect user font, maximum width, background, and
-accent settings. White-page preview temporarily overrides only the active document palette.
+Version `0.5.0` has maintainer acceptance on macOS with an explicitly approved single-platform release exception (`visual-evidence/release-0.5.0.json`). **Windows and Linux are not validated for this release.**
+See the [release notes](./docs/releases/0.5.0.md). Optional paired theme: [Kami Reader 0.4.0](https://github.com/KKenny0/obsidian-kami/releases/tag/0.4.0).
 
 ## Reading Stage, Focus Mode, and White Page Preview
 
-Open the document's **More options (⋯)** menu to toggle Reading Stage, Focus Mode,
-and White page preview. Checkmarks reflect current state; existing commands remain
-available. Each active mode has its own exit button in the document header. In a
-narrow pane, use Tab to reach each button and Enter or Space to exit. Escape closes
-foreground menus or dialogs before exiting Stage, then Focus.
+Open a note's **More options (⋯)** menu to toggle Reading Stage, Focus Mode, and White page preview. Checkmarks reflect live state, commands remain bound in the Command Palette, and each active mode renders an independent keyboard-reachable exit button (`Stage ×`, `Focus ×`, `Paper ×`) in the view header. `Escape` closes foreground menus or dialogs before exiting Reading Stage, then Focus Mode.
 
-Pane width controls whitespace and heading scale without shrinking the user's body
-font. Wide content uses spare pane space; nested list and callout content stays local.
-
-Open the Command Palette and run **Kami Reader Companion: Toggle focus mode**
-to enter the optional focus treatment in either Editing or Reading View. In
-Editing View it follows CodeMirror's active line. In Reading View, point to or
-keyboard-focus a block to bring it and its neighbors forward; use `Arrow Up`
-and `Arrow Down` to move between blocks. Workspace chrome remains
-contrast-safe throughout; hovered, active, or keyboard-focused controls become
-the strongest chrome within their group. Reference panes and surrounding text
-retain full readability; markers emphasize the current content.
-
-Focus is temporary per-window intent: it survives Markdown file, pane, and
-Reading/Editing changes, pauses on Graph, Canvas, or New Tab, and resumes on
-Markdown. Windows are independent. Explicit exit, Escape, window close, or
-plugin unload clears it; restarting does not restore it.
-
-**Toggle reading stage** remains Reading-only and changes the workspace's
-spatial presentation. The two modes can be combined: Reading Stage controls
-space, while Focus Mode controls attention. `Escape` exits Reading Stage first,
-then Focus Mode. Neither mode is persisted.
-
-Run **Kami Reader Companion: Toggle white page preview** in either Reading or
-Editing View to make only the active Markdown leaf use white paper, dark ink,
-Ink Blue accents, and warm parchment document surfaces. It composes with Stage
-and Focus, has no default hotkey or Ribbon button, and clears when the active
-file, leaf, mode, or owner window changes, or when Companion unloads. It never
-writes frontmatter or saved plugin data. The same light reset also protects
-Obsidian PDF export when the app is in Dark mode.
-
-Historical screenshots and fingerprints remain unchanged. The 0.4.1 release check
-binds its assets to the reviewed implementation and the paired Kami Reader 0.3.1
-theme file. `npm run check:release` validates this approved exception;
-`npm run check:visual` retains the full visual matrix gate. Later versions do not
-inherit the exception.
+- **Focus Mode**: Follows the active CodeMirror line in Editing View and pointer/keyboard focus (`Arrow Up` / `Arrow Down`) in Reading View. Survives Markdown file, pane, and Reading/Editing transitions within the window, pauses on Graph/Canvas/New Tab, and never dims adjacent reference panes.
+- **Reading Stage**: Works in both Reading View and Live Preview, suppresses viewport edge slivers by hosting the active leaf at full viewport dimensions, preserves Stage when following internal links in the same pane, and reveals left/right sidebars cleanly on edge hover.
+- **White Page Preview**: Overrides only the active document's palette (`--tag-color`, `--tag-background`, `--callout-blend-mode: normal`, warm `#F6F4EC` callout/code blocks on `#ffffff` paper), composing cleanly with Stage and Focus Mode and clearing on navigation or unload. The matching `@media print` reset protects PDF export in Dark mode.
 
 ## Showcase
 
-Current macOS captures using synthetic example notes. Obsidian 1.13.7, Kami Reader 0.3.1, Companion 0.4.1; the last image uses the Default theme.
+Current macOS captures using synthetic example notes. Kami Reader `0.4.0` and Companion `0.5.0`; `default-split.png` uses Obsidian Default and `reading-stage.png` shows a single document.
 
 | Reading and layout | Interaction and detail |
 |---|---|
-| **Light split panes**<br>![Light split panes](./output/playwright/showcase-0.4.1/light-split.png) | **Dark split panes**<br>![Dark split panes](./output/playwright/showcase-0.4.1/dark-split.png) |
-| **Mode menu and exit controls**<br>![Mode menu and exit controls](./output/playwright/showcase-0.4.1/mode-menu.png) | **Reading Stage**<br>![Reading Stage](./output/playwright/showcase-0.4.1/reading-stage.png) |
-| **White preview in a dark workspace**<br>![White preview in a dark workspace](./output/playwright/showcase-0.4.1/white-preview.png) | **Default theme compatibility**<br>![Default theme compatibility](./output/playwright/showcase-0.4.1/default-split.png) |
+| **Light split panes**<br>![Light split panes](./output/playwright/showcase-0.5.0/light-split.png) | **Dark split panes**<br>![Dark split panes](./output/playwright/showcase-0.5.0/dark-split.png) |
+| **Mode menu and exit controls**<br>![Mode menu and exit controls](./output/playwright/showcase-0.5.0/mode-menu.png) | **Reading Stage**<br>![Reading Stage](./output/playwright/showcase-0.5.0/reading-stage.png) |
+| **White preview in a dark workspace**<br>![White preview in a dark workspace](./output/playwright/showcase-0.5.0/white-preview.png) | **Default theme compatibility**<br>![Default theme compatibility](./output/playwright/showcase-0.5.0/default-split.png) |
 
-[Capture record](./output/playwright/showcase-0.4.1/README.md). These examples do not establish Windows acceptance.
+[Capture record](./output/playwright/showcase-0.5.0/README.md). These examples do not establish Windows acceptance.
 
 ## Local development
 
@@ -100,26 +44,15 @@ npm run check
 npm run dev:injector
 ```
 
-`check:visual` also needs the exact paired theme asset:
+Verify release acceptance against the exact paired Kami Reader `0.4.0` stylesheet:
 
 ```sh
-KAMI_VISUAL_THEME_CSS=/path/to/obsidian-kami-0.3.1/theme.css \
+KAMI_VISUAL_THEME_CSS=/path/to/obsidian-kami-0.4.0/theme.css \
 npm run check:release
 ```
 
-On PowerShell, set `$env:KAMI_VISUAL_THEME_CSS` to the same `theme.css` path
-before running `npm run check:visual`.
+On PowerShell, set `$env:KAMI_VISUAL_THEME_CSS` to the same `theme.css` path before running `npm run check:release` or `npm run check:visual`.
 
-Release screenshots must contain only files and text from
-`tests/fixtures/visual-vault`; never capture a personal or production vault.
+Release screenshots must use only files and prose from `tests/fixtures/visual-vault`; never capture a personal or production vault.
 
-Companion inherits native `--font-text` (falling back to `--font-text-theme`)
-for body copy and the optional
-`--font-heading-theme` contract for headings. Themes without the heading token,
-including Obsidian Default, safely fall back to their body font.
-
-Paste `.dev/inject-kami-reader-companion.js` into Obsidian DevTools, then enable
-**Kami Reader Companion** under Settings → Community plugins.
-
-The injector intentionally refuses to update an existing plugin directory.
-Remove the previous local installation before injecting a new build.
+Companion inherits native `--font-text` (falling back to `--font-text-theme`) and optional `--font-heading-theme` contracts, so Obsidian Default and third-party themes keep their native typography and colors untouched.

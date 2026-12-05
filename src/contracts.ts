@@ -4,7 +4,45 @@ export type OutlineRowRef = { text: string };
 export type PositionedHeading = { line: number; top: number };
 export type ContentKind = "visual" | "table" | "code" | "embed" | "unknown";
 
-export const normalizeHeading = (text: string): string => text.trim().replace(/\s+/g, " ");
+const ESCAPED_MARKDOWN = /\\([\\`*_{}[\]()#+\-.!|])/g;
+const INLINE_CODE = /`+([^`]*)`+/g;
+const WIKI_LINK = /\[\[([^[\]]*)\]\]/g;
+const MARKDOWN_LINK = /!?\[([^[\]]*)\]\([^()]*\)/g;
+type MarkerRule = { regex: RegExp; replacement: string };
+
+const PAIRED_MARKERS: readonly MarkerRule[] = [
+  { regex: /\*\*\*([^*\n]+)\*\*\*/g, replacement: "$1" },
+  { regex: /\*\*([^*\n]+)\*\*/g, replacement: "$1" },
+  { regex: /__([^_\n]+)__/g, replacement: "$1" },
+  { regex: /~~([^~\n]+)~~/g, replacement: "$1" },
+  { regex: /==([^=\n]+)==/g, replacement: "$1" },
+  { regex: /(^|[^\w])\*([^*\n]+)\*(?=[^\w]|$)/g, replacement: "$1$2" },
+  { regex: /(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, replacement: "$1$2" }
+];
+
+const wikiLinkText = (rawTarget: string): string => {
+  const parts = rawTarget.split("|");
+  return (parts.length > 1 ? parts.at(-1) : parts[0])?.trim() ?? "";
+};
+
+const normalizeHeadingOnce = (text: string): string => {
+  let value = text.replace(ESCAPED_MARKDOWN, "$1");
+  value = value.replace(INLINE_CODE, "$1");
+  value = value.replace(WIKI_LINK, (_match, rawTarget: string) => wikiLinkText(rawTarget));
+  value = value.replace(MARKDOWN_LINK, "$1");
+  for (const marker of PAIRED_MARKERS) value = value.replace(marker.regex, marker.replacement);
+  return value.replace(/\s+/g, " ").trim();
+};
+
+export const normalizeHeading = (text: string): string => {
+  let value = text;
+  let normalized = normalizeHeadingOnce(value);
+  while (normalized !== value) {
+    value = normalized;
+    normalized = normalizeHeadingOnce(value);
+  }
+  return normalized;
+};
 
 export function matchSectionHeadings(
   cached: readonly HeadingRef[],
@@ -71,6 +109,19 @@ export function selectActiveLine(
   if (direction === "down" && candidateIndex < currentIndex) return currentLine;
   if (direction === "up" && candidateIndex > currentIndex) return currentLine;
   return headings[candidateIndex].line;
+}
+
+export function selectEditorActiveLine(
+  headings: readonly HeadingRef[],
+  anchorLine: number
+): number | null {
+  if (headings.length === 0) return null;
+  let selected = headings[0].line;
+  for (const heading of headings) {
+    if (heading.line > anchorLine) break;
+    selected = heading.line;
+  }
+  return selected;
 }
 
 export function classifyOverflow(tag: string, classes = ""): ContentKind {
